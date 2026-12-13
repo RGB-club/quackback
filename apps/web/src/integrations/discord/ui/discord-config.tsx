@@ -52,6 +52,13 @@ const DISCORD_EVENT_CONFIG: EventConfig[] = [
     group: 'Feedback',
   },
   {
+    id: 'changelog.published',
+    label: 'Changelog published',
+    shortLabel: 'Published',
+    description: 'When a changelog entry is published',
+    group: 'Changelog',
+  },
+  {
     id: 'conversation.created',
     label: 'New conversation',
     shortLabel: 'New chat',

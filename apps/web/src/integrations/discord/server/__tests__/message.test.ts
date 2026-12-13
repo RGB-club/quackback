@@ -116,3 +116,47 @@ describe('buildDiscordMessage: message.created', () => {
     expect(buildDiscordMessage(messageCreated('agent'), links)).toBeNull()
   })
 })
+
+describe('changelog.published', () => {
+  function published(contentPreview: string, contentHtml: string): EventData {
+    return {
+      ...envelope,
+      type: 'changelog.published',
+      data: {
+        changelog: {
+          id: 'changelog_1',
+          title: 'Update 2026-12-15 — Faster answers',
+          contentPreview,
+          contentHtml,
+          publishedAt: '2026-12-15T10:00:00.000Z',
+          linkedPostCount: 0,
+        },
+      },
+    } as EventData
+  }
+
+  it('links the entry, leads with the first paragraph and lists the sections', () => {
+    const msg = buildDiscordMessage(
+      published(
+        'Answers arrive sooner.\n\n### Companion v0.7.4\n\n- New: a thing',
+        '<p>Answers arrive sooner.</p><h3>Companion v0.7.4</h3><ul><li>x</li></ul><h3>Self-host <em>v0.4.8</em></h3>'
+      ),
+      links
+    )
+    const embed = msg?.embeds?.[0]
+    expect(embed?.url).toBe(`${ROOT_URL}/changelog/changelog_1`)
+    expect(embed?.title).toBe('Update 2026-12-15 — Faster answers')
+    expect(embed?.description).toBe('Answers arrive sooner.')
+    expect(embed?.fields).toEqual([
+      { name: 'In this update', value: 'Companion v0.7.4 · Self-host v0.4.8' },
+    ])
+    expect(embed?.author).toBeUndefined()
+    expect(msg?.content).toBeUndefined()
+  })
+
+  it('omits the sections field when the entry has no headings', () => {
+    const msg = buildDiscordMessage(published('Just a fix.', '<p>Just a fix.</p>'), links)
+    expect(msg?.embeds?.[0]?.fields).toBeUndefined()
+    expect(msg?.embeds?.[0]?.description).toBe('Just a fix.')
+  })
+})
