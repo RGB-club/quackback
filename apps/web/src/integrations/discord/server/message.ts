@@ -7,7 +7,7 @@ import type { EventData } from '@/lib/server/events/types'
 import { stripHtml, truncate, formatStatus, getStatusEmoji } from '@/lib/server/events/hook-utils'
 import { commentPlainText } from '@/lib/server/markdown-tiptap'
 import { getAuthorName, buildPostUrl } from '@/lib/server/integrations/message-utils'
-import type { SectionOrigins } from '@/lib/shared/section-links'
+import { sectionUrl, type SectionOrigins } from '@/lib/shared/section-links'
 
 interface DiscordEmbed {
   title?: string
@@ -44,6 +44,16 @@ function getStatusColor(status: string): number {
     closed: COLORS.grey,
   }
   return map[status.toLowerCase().replace(/\s+/g, '_')] ?? COLORS.blue
+}
+
+/** The entry's `<h3>` headings, in order: the sections an update covers. */
+export function changelogSections(contentHtml: string): string[] {
+  const out: string[] = []
+  for (const m of contentHtml.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)) {
+    const text = stripHtml(m[1]).trim()
+    if (text && !out.includes(text)) out.push(text)
+  }
+  return out
 }
 
 function inboxUrl(links: SectionOrigins, conversationId: string): string {
@@ -212,6 +222,31 @@ export function buildDiscordMessage(
             color: COLORS.blue,
             author: { name: truncate(`💬 New support message from ${author}`, 256) },
             timestamp: event.timestamp,
+          },
+        ],
+      }
+    }
+
+    // Written for a public #changelog channel: no "published by", just the
+    // entry, its opening sentence and the sections it covers.
+    case 'changelog.published': {
+      const { changelog } = event.data
+      const url = sectionUrl('changelog', `/changelog/${changelog.id}`, links)
+      // The opening paragraph; stripHtml folds newlines, so split first.
+      const lead = stripHtml((changelog.contentPreview || '').split(/\n\s*\n/)[0] ?? '')
+      const sections = changelogSections(changelog.contentHtml || '')
+
+      return {
+        embeds: [
+          {
+            title: truncate(changelog.title, 256),
+            url,
+            description: truncate(lead, 300) || undefined,
+            color: COLORS.green,
+            fields: sections.length
+              ? [{ name: 'In this update', value: truncate(sections.join(' · '), 1024) }]
+              : undefined,
+            timestamp: changelog.publishedAt,
           },
         ],
       }
