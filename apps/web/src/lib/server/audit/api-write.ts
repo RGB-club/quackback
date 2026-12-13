@@ -52,6 +52,7 @@ export const API_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'card',
   'categories',
   'changelog',
+  'changelog-subscription',
   'columns',
   'comments',
   'companies',
